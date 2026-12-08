@@ -207,8 +207,16 @@ fn json_to_turso_value(v: JsonValue) -> Value {
     }
 }
 
+/// One connection plus how many callers hold it. `load` is idempotent per path,
+/// so every `Database.load()` of one file hands back the same connection; a
+/// bare `close(path)` from any of them used to drop it for all of them, which
+/// made a freshly restarted TTS session fail every statement with
+/// "database ... not loaded" while the previous session's teardown was still
+/// closing. The count keeps the connection alive until the last holder closes.
+pub type DbEntry = (Arc<DbConnection>, usize);
+
 /// Database instances holder
-pub struct DbInstances(pub Arc<Mutex<HashMap<String, Arc<DbConnection>>>>);
+pub struct DbInstances(pub Arc<Mutex<HashMap<String, DbEntry>>>);
 
 impl Default for DbInstances {
     fn default() -> Self {
